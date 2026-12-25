@@ -443,43 +443,47 @@
   const origItemsOfDay = (n) => S.orig.days.find((d) => d.day === n).items;
 
   function renderFoodView(t) {
-    const rows = [];
+    const foodItems = [];
     t.days.forEach((d) => {
-      d.items.filter((it) => (it.options && it.options.length) || it.cat === '식사').forEach((it) => {
-        const mealName = it.optLabel ? `${it.optLabel}` : it.name;
-        const c = choiceOf(it);
-        const cells = (it.options && it.options.length)
-          ? [0, 1, 2].map((i) => {
-              const op = it.options[i];
-              if (!op) return '<td><span class="muted">-</span></td>';
-              const on = i === c;
-              return `
-                <td class="cell-opt ${on ? 'on' : ''}">
-                  <button class="cell-pick" data-act="choose" data-id="${it.id}" data-i="${i}" aria-pressed="${on}">
-                    <span class="cell-title">${on ? '✓ ' : ''}${esc(op.name)}</span>
-                    ${op.menu ? `<span class="cell-sub">${esc(op.menu)}</span>` : ''}
-                  </button>
-                  <a class="cell-map" target="_blank" rel="noopener" href="${searchUrl(op.q)}">📍 지도</a>
-                </td>`;
-            }).join('')
-          : `<td colspan="3"><strong>${esc(it.name)}</strong>${it.memo ? `<div class="cell-sub">${esc(it.memo)}</div>` : ''}${it.q ? ` <a class="cell-map" target="_blank" rel="noopener" href="${searchUrl(it.q)}">📍 지도</a>` : ''}</td>`;
-        rows.push(`
-          <tr>
-            <th scope="row">
-              <div class="t-day">DAY ${d.day}</div>
-              <div class="t-meal">${esc(mealName)}</div>
-              <div class="t-time">${esc(it.start)}</div>
-            </th>
-            ${cells}
-          </tr>`);
-      });
+      d.items.filter((it) => (it.options && it.options.length) || it.cat === '식사').forEach((it) => foodItems.push({ d, it }));
+    });
+    const maxCols = Math.max(3, ...foodItems.map(({ it }) => (it.options ? it.options.length : 0)));
+    const colIdxs = Array.from({ length: maxCols }, (_, i) => i);
+    const rows = foodItems.map(({ d, it }) => {
+      const mealName = it.optLabel ? `${it.optLabel}` : it.name;
+      const c = choiceOf(it);
+      const cells = (it.options && it.options.length)
+        ? colIdxs.map((i) => {
+            const op = it.options[i];
+            if (!op) return '<td><span class="muted">-</span></td>';
+            const on = i === c;
+            return `
+              <td class="cell-opt ${on ? 'on' : ''}">
+                <button class="cell-pick" data-act="choose" data-id="${it.id}" data-i="${i}" aria-pressed="${on}">
+                  <span class="cell-title">${on ? '✓ ' : ''}${esc(op.name)}</span>
+                  ${op.menu ? `<span class="cell-sub">${esc(op.menu)}</span>` : ''}
+                </button>
+                <a class="cell-map" target="_blank" rel="noopener" href="${searchUrl(op.q)}">📍 지도</a>
+              </td>`;
+          }).join('')
+        : `<td colspan="${maxCols}"><strong>${esc(it.name)}</strong>${it.memo ? `<div class="cell-sub">${esc(it.memo)}</div>` : ''}${it.q ? ` <a class="cell-map" target="_blank" rel="noopener" href="${searchUrl(it.q)}">📍 지도</a>` : ''}</td>`;
+      return `
+        <tr>
+          <th scope="row">
+            <div class="t-day">DAY ${d.day}</div>
+            <div class="t-meal">${esc(mealName)}</div>
+            <div class="t-time">${esc(it.start)}</div>
+          </th>
+          ${cells}
+        </tr>`;
     });
     if (!rows.length) return '<p class="loading">등록된 식사 일정이 없습니다.</p>';
+    const heads = colIdxs.map((i) => `<th>${i + 1}안</th>`).join('');
     return `
-      <div class="table-hint">식당을 눌러 1·2·3안을 선택할 수 있습니다 (지도 경로와 연동)</div>
+      <div class="table-hint">식당·카페를 눌러 후보를 선택할 수 있습니다 (지도 경로와 연동)</div>
       <div class="card table-wrap">
         <table class="tbl tbl-food">
-          <thead><tr><th>일자/식사</th><th>1안</th><th>2안</th><th>3안</th></tr></thead>
+          <thead><tr><th>일자/식사</th>${heads}</tr></thead>
           <tbody>${rows.join('')}</tbody>
         </table>
       </div>`;
